@@ -1180,6 +1180,36 @@ and appends corrected text maps to the PDF, which leaves its pages as they
 were. Text in a font that is not installed, such as a web font, keeps the
 radicals.
 
+### Network conditions
+
+`Page.SetNetworkConditions` simulates an offline connection, latency and
+limited upload or download throughput for one page. It applies to the page's
+navigations and subresources, not to the computer's network or other pages,
+and stays in effect across navigations until replaced. The zero value restores
+normal networking:
+
+```go
+page := win.Page()
+if err := page.SetNetworkConditions(mygo.NetworkConditions{
+	Offline:            false,
+	Latency:            200 * time.Millisecond,
+	DownloadThroughput: 1 << 20,
+	UploadThroughput:   256 << 10,
+}); err != nil {
+	log.Println(err)
+}
+defer page.SetNetworkConditions(mygo.NetworkConditions{})
+```
+
+A [web view's](ui/web-view.md) page has the method too, with conditions of its
+own. It is safe from any goroutine and waits until the backend has applied
+them.
+
+| Platform | Network conditions |
+|---|---|
+| Windows | WebView2's DevTools `Network.emulateNetworkConditionsByRule` for requests and `Network.overrideNetworkState` for `navigator.onLine` |
+| macOS, Linux, browsers and phones | `errors.ErrUnsupported` |
+
 ### Downloads
 
 A page downloads a file when it follows a link with the `download`
