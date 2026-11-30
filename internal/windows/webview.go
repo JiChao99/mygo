@@ -1241,6 +1241,23 @@ func networkConditionsRuleParams(c platform.NetworkConditions) string {
 	return string(params)
 }
 
+func networkConditionsFailure(method, result string, err error) error {
+	if err == nil {
+		var response struct {
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(result), &response) == nil && response.Error.Message != "" {
+			err = fmt.Errorf("%s: %s", method, response.Error.Message)
+		}
+	}
+	if err != nil {
+		return fmt.Errorf("mygo: setting network conditions: %w", err)
+	}
+	return nil
+}
+
 func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(error)) {
 	params := networkConditionsParams(c)
 	ruleParams := networkConditionsRuleParams(c)
@@ -1252,8 +1269,8 @@ func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(erro
 		}
 		// Network.enable otherwise stays on after the conditions are gone.
 		w.devtools("Network.disable", "{}", func(res string, err error) {
-			if err != nil {
-				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.disable", res, err)))
+			if failure := networkConditionsFailure("Network.disable", res, err); failure != nil {
+				cb(failure)
 				return
 			}
 			cb(nil)
@@ -1261,8 +1278,8 @@ func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(erro
 	}
 	override := func() {
 		w.devtools("Network.overrideNetworkState", params, func(res string, err error) {
-			if err != nil {
-				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.overrideNetworkState", res, err)))
+			if failure := networkConditionsFailure("Network.overrideNetworkState", res, err); failure != nil {
+				cb(failure)
 				return
 			}
 			restore()
@@ -1270,8 +1287,8 @@ func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(erro
 	}
 	emulate := func() {
 		w.devtools("Network.emulateNetworkConditionsByRule", ruleParams, func(res string, err error) {
-			if err != nil {
-				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.emulateNetworkConditionsByRule", res, err)))
+			if failure := networkConditionsFailure("Network.emulateNetworkConditionsByRule", res, err); failure != nil {
+				cb(failure)
 				return
 			}
 			override()
@@ -1280,8 +1297,8 @@ func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(erro
 	w.withWebViewOr(func() {
 		// WebView2 applies emulation only after the Network domain is enabled.
 		w.devtools("Network.enable", "{}", func(res string, err error) {
-			if err != nil {
-				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.enable", res, err)))
+			if failure := networkConditionsFailure("Network.enable", res, err); failure != nil {
+				cb(failure)
 				return
 			}
 			emulate()
