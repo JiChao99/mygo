@@ -828,11 +828,17 @@ if err := page.SetNetworkConditions(mygo.NetworkConditions{
 defer page.SetNetworkConditions(mygo.NetworkConditions{})
 ```
 
+零值还会关闭这些条件所需的 DevTools Network 域，使页面恢复到调用 `SetNetworkConditions` 之前的状态。
+
+离线只作用于经过网络的请求。应用通过 `app://` 等自定义 scheme 提供的页面和资源由应用在网络栈之前直接响应，因此在页面离线时仍会加载；这让测试工具可以继续操作自己的前端。`navigator.onLine` 跟随模拟状态。
+
+`Network.emulateNetworkConditionsByRule` 和 `Network.overrideNetworkState` 是实验性 DevTools 方法，需要较新的 WebView2 Runtime；旧版本会返回协议错误。
+
 [Web 视图](ui/web-view.md)的页面也提供此方法，并拥有各自的网络条件。它可以从任意 goroutine 调用，并等待后端应用条件。
 
 | 平台 | 网络条件 |
 |---|---|
-| Windows | WebView2 在页面目标上调用 DevTools `Network.emulateNetworkConditionsByRule` 处理请求，并调用 `Network.overrideNetworkState` 处理 `navigator.onLine` |
+| Windows | WebView2 在页面目标上调用 DevTools `Network.emulateNetworkConditionsByRule` 处理请求，并调用 `Network.overrideNetworkState` 处理 `navigator.onLine`；零值调用 `Network.disable`，应用自有自定义 scheme 的响应不经过模拟 |
 | macOS、Linux、浏览器和手机 | `errors.ErrUnsupported` |
 
 ### 下载
