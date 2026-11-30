@@ -249,7 +249,7 @@ func (w *window) Print()                                                   {}
 func (w *window) CapturePage(cb func([]byte, error))                       { cb(nil, errUnsupported) }
 func (w *window) PrintToPDF(_ platform.PDFOptions, cb func([]byte, error)) { cb(nil, errUnsupported) }
 func (w *window) SetNetworkConditions(_ platform.NetworkConditions, cb func(error)) {
-	cb(platform.Unsupported("mygo: network conditions are not supported in browsers"))
+	cb(platform.ErrUnsupported)
 }
 
 func (w *window) CallAsyncFunction(_ string, cb func(string, error)) {
