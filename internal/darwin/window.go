@@ -2164,7 +2164,7 @@ func securityOrigin(o id) string {
 }
 
 func (w *window) SetNetworkConditions(_ platform.NetworkConditions, cb func(error)) {
-	cb(platform.Unsupported("mygo: network conditions are not supported on macOS"))
+	cb(platform.ErrUnsupported)
 }
 
 // printJob is a print operation of PrintToPDF, by its context in
