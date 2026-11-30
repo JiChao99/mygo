@@ -109,3 +109,42 @@ func TestNetworkConditions(t *testing.T) {
 	}
 	check("web view restored", webView.Page(), "online data")
 }
+
+// Offline applies to requests that go through the network. The app's own
+// pages and assets, served from a custom scheme, are answered by the app
+// and keep loading, so a testing tool can drive its own frontend.
+func TestNetworkConditionsCustomScheme(t *testing.T) {
+	w := newWindow(t, mygo.WindowOptions{Title: "Network conditions custom scheme", Width: 300, Height: 200})
+	if err := w.Page().LoadURL("app://localhost/"); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, w, `window.run && document.readyState === "complete"`)
+	fetch := func() string {
+		t.Helper()
+		got, err := mygo.EvalAs[string](w.Page(), `fetch("/echo", {method: "POST", body: "ping"}).then(r => r.text(), e => "failed: " + e)`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return got
+	}
+	if got := fetch(); got != "echo:ping" {
+		t.Fatalf("the app's own page answered %q, want %q", got, "echo:ping")
+	}
+	if err := w.Page().SetNetworkConditions(mygo.NetworkConditions{Offline: true}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "navigator.onLine while offline", func() bool {
+		online, _ := mygo.EvalAs[bool](w.Page(), "navigator.onLine")
+		return !online
+	})
+	if got := fetch(); got != "echo:ping" {
+		t.Errorf("offline page served from app:// got %q, want the app's own response", got)
+	}
+	if err := w.Page().SetNetworkConditions(mygo.NetworkConditions{}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "navigator.onLine after restoring", func() bool {
+		online, _ := mygo.EvalAs[bool](w.Page(), "navigator.onLine")
+		return online
+	})
+}
