@@ -1225,13 +1225,28 @@ func networkConditionsRuleParams(c platform.NetworkConditions) string {
 func (w *window) SetNetworkConditions(c platform.NetworkConditions, cb func(error)) {
 	params := networkConditionsParams(c)
 	ruleParams := networkConditionsRuleParams(c)
+	reset := c == (platform.NetworkConditions{})
+	restore := func() {
+		if !reset {
+			cb(nil)
+			return
+		}
+		// Network.enable otherwise stays on after the conditions are gone.
+		w.devtools("Network.disable", "{}", func(res string, err error) {
+			if err != nil {
+				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.disable", res, err)))
+				return
+			}
+			cb(nil)
+		})
+	}
 	override := func() {
 		w.devtools("Network.overrideNetworkState", params, func(res string, err error) {
 			if err != nil {
 				cb(fmt.Errorf("mygo: setting network conditions: %w", devtoolsFailure("Network.overrideNetworkState", res, err)))
 				return
 			}
-			cb(nil)
+			restore()
 		})
 	}
 	emulate := func() {
